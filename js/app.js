@@ -307,6 +307,8 @@ const App = (() => {
       duration: dur,
       offset: 0, // trim offset within source
       scale: 1,
+      speed: 1,
+      keyframes: [], // {t, scale, x, y, opacity}
       x: 0, y: 0,
       type: mediaItem.type === 'image' ? 'photo' : mediaItem.type,
     };
@@ -356,6 +358,14 @@ const App = (() => {
         nameSpan.className = 'tl-clip-label';
         nameSpan.textContent = clip.media.name;
         el.appendChild(nameSpan);
+
+        // speed badge
+        if ((clip.speed || 1) !== 1) {
+          const badge = document.createElement('span');
+          badge.className = 'tl-speed-badge';
+          badge.textContent = (clip.speed || 1).toFixed(1) + '×';
+          el.appendChild(badge);
+        }
 
         // handle
         const handle = document.createElement('div');
@@ -638,6 +648,7 @@ const App = (() => {
       <div class="inspector-row"><label>Scale</label><input type="range" min="0.5" max="2" step="0.05" value="${clip.scale}" id="ins-scale"></div>
       <div class="inspector-row"><label>Position X</label><input type="number" value="${clip.x}" id="ins-x"></div>
       <div class="inspector-row"><label>Position Y</label><input type="number" value="${clip.y}" id="ins-y"></div>
+      <div class="inspector-row"><label>Speed</label><input type="number" step="0.1" min="0.1" max="8" value="${clip.speed || 1}" id="ins-speed"></div>
       <button class="inspector-btn" id="btn-ins-remove">Remove Clip</button>
     `;
     box.appendChild(s);
@@ -647,6 +658,7 @@ const App = (() => {
     DOM.insScale = box.querySelector('#ins-scale');
     DOM.insX = box.querySelector('#ins-x');
     DOM.insY = box.querySelector('#ins-y');
+    DOM.insSpeed = box.querySelector('#ins-speed');
     const btnRemove = box.querySelector('#btn-ins-remove');
     btnRemove.addEventListener('click', () => { deleteSelected(); document.querySelector('.inspector-panel').classList.remove('open'); });
 
@@ -657,10 +669,13 @@ const App = (() => {
       clip.scale = parseFloat(DOM.insScale.value) || 1;
       clip.x = parseFloat(DOM.insX.value) || 0;
       clip.y = parseFloat(DOM.insY.value) || 0;
+      clip.speed = parseFloat(DOM.insSpeed.value) || 1;
+      // adjust end based on speed so duration on screen matches
+      clip.end = clip.start + (clip.duration / clip.speed);
       renderTracks();
     };
-    [DOM.insStart, DOM.insDur, DOM.insX, DOM.insY].forEach(el => el.addEventListener('change', apply));
-    DOM.insScale.addEventListener('input', apply);
+    [DOM.insStart, DOM.insDur, DOM.insX, DOM.insY, DOM.insSpeed].forEach(el => el.addEventListener('change', apply));
+    [DOM.insScale, DOM.insSpeed].forEach(el => el.addEventListener('input', apply));
   }
 
   function showInspectorItem(item) {

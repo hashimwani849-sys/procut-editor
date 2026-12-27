@@ -1,0 +1,93 @@
+name: Build & Release Signed APK
+
+on:
+  release:
+    types: [ published ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version name (e.g. 1.0.0)'
+        required: false
+        default: '1.0.0'
+      build_code:
+        description: 'Version code (integer, e.g. 2)'
+        required: false
+        default: '2'
+
+jobs:
+  build-sign-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Add Capacitor Android platform
+        run: npm run android:add
+
+      - name: Copy web assets into Android project
+        run: npm run android:copy
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x android/gradlew
+
+      - name: Decode release keystore (from secret)
+        id: decode_keystore
+        if: secrets.RELEASE_KEYSTORE != ''
+        run: |
+          echo "${{ secrets.RELEASE_KEYSTORE }}" | base64 -d > android/app/release-keystore.jks
+          echo "keystore_path=android/app/release-keystore.jks" >> $GITHUB_OUTPUT
+
+      - name: Build signed release APK
+        working-directory: ./android
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          if [ -f app/release-keystore.jks ]; then
+            cat > app/signing.gradle <<EOF
+            android {
+              signingConfigs {
+                release {
+                  storeFile file('release-keystore.jks')
+                  storePassword System.env.KEYSTORE_PASSWORD
+                  keyAlias System.env.KEY_ALIAS
+                  keyPassword System.env.KEY_PASSWORD
+                }
+              }
+              buildTypes {
+                release {
+                  signingConfig signingConfigs.release
+                  minifyEnabled false
+                }
+              }
+            }
+            EOF
+            echo "apply from: 'signing.gradle'" >> app/build.gradle
+          fi
+          ./gradlew assembleRelease
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: procut-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+
+      - name: Attach APK to GitHub Release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/release/app-release.apk
