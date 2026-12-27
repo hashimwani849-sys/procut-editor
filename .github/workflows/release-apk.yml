@@ -4,15 +4,6 @@ on:
   release:
     types: [ published ]
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version name (e.g. 1.0.0)'
-        required: false
-        default: '1.0.0'
-      build_code:
-        description: 'Version code (integer, e.g. 2)'
-        required: false
-        default: '2'
 
 jobs:
   build-sign-release:
@@ -28,13 +19,13 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
-      - name: Add Capacitor Android platform
-        run: npm run android:add
+      - name: Add Capacitor Android platform (non-interactive)
+        run: npx cap add android --no-interactive || true
 
       - name: Copy web assets into Android project
-        run: npm run android:copy
+        run: npx cap copy android
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -43,11 +34,9 @@ jobs:
         run: chmod +x android/gradlew
 
       - name: Decode release keystore (from secret)
-        id: decode_keystore
         if: secrets.RELEASE_KEYSTORE != ''
         run: |
           echo "${{ secrets.RELEASE_KEYSTORE }}" | base64 -d > android/app/release-keystore.jks
-          echo "keystore_path=android/app/release-keystore.jks" >> $GITHUB_OUTPUT
 
       - name: Build signed release APK
         working-directory: ./android
@@ -57,14 +46,14 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           if [ -f app/release-keystore.jks ]; then
-            cat > app/signing.gradle <<EOF
+            cat > app/signing.gradle <<'GRADLEEOF'
             android {
               signingConfigs {
                 release {
                   storeFile file('release-keystore.jks')
-                  storePassword System.env.KEYSTORE_PASSWORD
-                  keyAlias System.env.KEY_ALIAS
-                  keyPassword System.env.KEY_PASSWORD
+                  storePassword System.env.get('KEYSTORE_PASSWORD')
+                  keyAlias System.env.get('KEY_ALIAS')
+                  keyPassword System.env.get('KEY_PASSWORD')
                 }
               }
               buildTypes {
@@ -74,7 +63,7 @@ jobs:
                 }
               }
             }
-            EOF
+            GRADLEEOF
             echo "apply from: 'signing.gradle'" >> app/build.gradle
           fi
           ./gradlew assembleRelease

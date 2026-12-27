@@ -4,11 +4,6 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version name (optional)'
-        required: false
-        default: '1.0.0'
 
 jobs:
   build:
@@ -24,13 +19,13 @@ jobs:
           cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
-      - name: Add Capacitor Android platform
-        run: npm run android:add
+      - name: Add Capacitor Android platform (non-interactive)
+        run: npx cap add android --no-interactive || true
 
       - name: Copy web assets into Android project
-        run: npm run android:copy
+        run: npx cap copy android
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -48,6 +43,3 @@ jobs:
           name: procut-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
-
-      - name: Print APK path
-        run: echo "APK: android/app/build/outputs/apk/debug/app-debug.apk"
