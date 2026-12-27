@@ -1,8 +1,12 @@
 node_modules/
 android/
 ios/
-www/
 .capacitor/
 *.log
 .DS_Store
 .env
+
+# temp debug files
+repo_info.json
+repo_resp.json
+repos.json
