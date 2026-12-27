@@ -21,8 +21,8 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Add Capacitor Android platform (non-interactive)
-        run: npx cap add android --no-interactive || true
+      - name: Add Capacitor Android platform
+        run: npx cap add android
 
       - name: Copy web assets into Android project
         run: npx cap copy android
